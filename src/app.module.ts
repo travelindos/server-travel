@@ -25,6 +25,7 @@ import { DocumentVisasModule } from './modules/document-visas/document-visas.mod
 import { BookDocumentVisasModule } from './modules/book-document-visas/book-document-visas.module';
 
 import { IdempotencyModule } from './common/idempotency/idempotency.module';
+import { ArticlesModule } from './modules/articles/articles.module';
 
 @Module({
   imports: [
@@ -50,6 +51,7 @@ import { IdempotencyModule } from './common/idempotency/idempotency.module';
     RolesModule,
     MotorsModule,
     MereksModule,
+    ArticlesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

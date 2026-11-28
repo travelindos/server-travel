@@ -13,6 +13,9 @@ import { Permission } from '../users/entities/permission.entity';
 import { Roles } from '../users/entities/role.entity';
 import { User } from '../users/entities/user.entity';
 import { DocumentCategory } from '../document-visas/entities/document-category.entity';
+import { ArticleCategory } from '../articles/entities/article-category.entity';
+import { Article } from '../articles/entities/article.entity';
+import { ArticleTranslation } from '../articles/entities/article-translation.entity';
 import { SeedsService } from './seeds.service';
 
 @Module({
@@ -31,6 +34,9 @@ import { SeedsService } from './seeds.service';
       State,
       Country,
       DocumentCategory,
+      ArticleCategory,
+      Article,
+      ArticleTranslation,
     ]),
   ],
   providers: [SeedsService],

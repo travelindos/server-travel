@@ -17,6 +17,9 @@ import { MotorPrice, PriceType } from '../motors/entities/motor-price.entity';
 import { State } from '../locations/entities/state.entity';
 import { Country } from '../locations/entities/country.entity';
 import { DocumentCategory } from '../document-visas/entities/document-category.entity';
+import { ArticleCategory } from '../articles/entities/article-category.entity';
+import { Article, ArticleStatus } from '../articles/entities/article.entity';
+import { ArticleTranslation } from '../articles/entities/article-translation.entity';
 
 @Injectable()
 export class SeedsService implements OnModuleInit {
@@ -45,6 +48,12 @@ export class SeedsService implements OnModuleInit {
     private readonly countryRepository: Repository<Country>,
     @InjectRepository(DocumentCategory)
     private readonly documentCategoryRepository: Repository<DocumentCategory>,
+    @InjectRepository(ArticleCategory)
+    private readonly articleCategoryRepository: Repository<ArticleCategory>,
+    @InjectRepository(Article)
+    private readonly articleRepository: Repository<Article>,
+    @InjectRepository(ArticleTranslation)
+    private readonly articleTranslationRepository: Repository<ArticleTranslation>,
     private readonly locationsService: LocationsService,
   ) {}
 
@@ -66,6 +75,8 @@ export class SeedsService implements OnModuleInit {
     await this.seedDocumentCategories();
     await this.seedMotorBrands();
     await this.seedMotors();
+    await this.seedArticleCategories();
+    await this.seedArticles();
   }
 
   // seed permissions
@@ -122,6 +133,16 @@ export class SeedsService implements OnModuleInit {
       { name: 'Read Motor Brands', code: 'motor-brands:read', group: 'motor-brands', description: 'View motor brands' },
       { name: 'Update Motor Brands', code: 'motor-brands:update', group: 'motor-brands', description: 'Update motor brands' },
       { name: 'Delete Motor Brands', code: 'motor-brands:delete', group: 'motor-brands', description: 'Delete motor brands' },
+      // Articles
+      { name: 'Create Articles', code: 'articles:create', group: 'articles', description: 'Create articles' },
+      { name: 'Read Articles', code: 'articles:read', group: 'articles', description: 'View all articles (incl. drafts)' },
+      { name: 'Update Articles', code: 'articles:update', group: 'articles', description: 'Update articles' },
+      { name: 'Delete Articles', code: 'articles:delete', group: 'articles', description: 'Delete articles' },
+      // Article Categories
+      { name: 'Create Article Categories', code: 'article-categories:create', group: 'article-categories', description: 'Create article categories' },
+      { name: 'Read Article Categories', code: 'article-categories:read', group: 'article-categories', description: 'View all article categories' },
+      { name: 'Update Article Categories', code: 'article-categories:update', group: 'article-categories', description: 'Update article categories' },
+      { name: 'Delete Article Categories', code: 'article-categories:delete', group: 'article-categories', description: 'Delete article categories' },
       // Book Tours
       { name: 'Create Book Tours', code: 'book-tours:create', group: 'book-tours', description: 'Create tour bookings' },
       { name: 'Read Book Tours', code: 'book-tours:read', group: 'book-tours', description: 'View tour bookings' },
@@ -576,5 +597,240 @@ export class SeedsService implements OnModuleInit {
 
       console.log(`Motor ${translations[0].name_motor} seeded successfully with Unsplash thumbnail.`);
     }
+  }
+
+  // seed article categories
+  async seedArticleCategories() {
+    const defaultCategories = [
+      { name: 'Travel Guide', slug: 'travel-guide', order_index: 1 },
+      { name: 'Tips & Visa', slug: 'tips-visa', order_index: 2 },
+      { name: 'Motorbike Rental', slug: 'motorbike-rental', order_index: 3 },
+      { name: 'Health Tourism', slug: 'health-tourism', order_index: 4 },
+    ];
+
+    for (const cat of defaultCategories) {
+      const existing = await this.articleCategoryRepository.findOneBy({ slug: cat.slug });
+      if (!existing) {
+        await this.articleCategoryRepository.save(
+          this.articleCategoryRepository.create({ ...cat, is_active: true }),
+        );
+      }
+    }
+  }
+
+  // seed dummy articles (2 published + 1 draft, multi-language SEO + GEO)
+  async seedArticles() {
+    const count = await this.articleRepository.count();
+    if (count > 0) {
+      console.log('Articles already seeded, skipping article seed.');
+      return;
+    }
+
+    const [travelCat, motorCat, healthCat] = await Promise.all([
+      this.articleCategoryRepository.findOneBy({ slug: 'travel-guide' }),
+      this.articleCategoryRepository.findOneBy({ slug: 'motorbike-rental' }),
+      this.articleCategoryRepository.findOneBy({ slug: 'health-tourism' }),
+    ]);
+
+    const [author, stateIstanbul, stateBali] = await Promise.all([
+      this.userRepository.findOneBy({ email: 'travelindo@gmail.com' }),
+      this.stateRepository.findOne({ where: { name: 'Istanbul' }, relations: ['country'] }),
+      this.stateRepository.findOne({ where: { name: 'Bali' }, relations: ['country'] }),
+    ]);
+
+    const dummyArticles = [
+      {
+        category: travelCat ?? undefined,
+        country: stateIstanbul?.country,
+        state: stateIstanbul ?? undefined,
+        author: author ?? undefined,
+        thumbnail: 'https://images.unsplash.com/photo-1524231757912-21f4fe3a7200?w=1200&q=80',
+        status: ArticleStatus.PUBLISHED,
+        published_at: new Date('2026-10-20T09:00:00Z'),
+        is_featured: true,
+        no_index: false,
+        translations: [
+          {
+            language_code: 'id',
+            title: 'Panduan Wisata Istanbul & Cappadocia untuk Traveler Indonesia',
+            slug: 'panduan-wisata-istanbul-cappadocia-untuk-traveler-indonesia',
+            excerpt:
+              'Panduan lengkap liburan ke Istanbul dan Cappadocia: waktu terbaik berkunjung, estimasi biaya, dan tips balon udara.',
+            content:
+              '<h2>Mengapa Mengunjungi Istanbul & Cappadocia?</h2><p>Istanbul memadukan sejarah Kesultanan Utsmaniyah dan Eropa, sementara Cappadocia menawarkan pemandangan lembah batu vulkanik dengan balon udara ikonik setiap pagi.</p><h2>Waktu Terbaik Berkunjung</h2><p>Musim semi (April–Mei) dan musim gugur (September–Oktober) memberikan cuaca sejuk dan peluang terbang balon udara paling tinggi.</p>',
+            meta_title: 'Panduan Wisata Istanbul & Cappadocia | Pacific Travelindo',
+            meta_description:
+              'Panduan lengkap liburan ke Istanbul & Cappadocia: waktu terbaik, tips balon udara, dan rekomendasi paket tur untuk traveler Indonesia.',
+            focus_keyword: 'wisata istanbul cappadocia',
+            keywords: ['wisata turki', 'istanbul', 'cappadocia', 'paket tour turki'],
+            og_image_alt: 'Pemandangan Istanbul dan balon udara Cappadocia',
+            reading_time_minutes: 2,
+            key_takeaways: [
+              'Musim semi dan gugur adalah waktu terbaik untuk naik balon udara.',
+              'Siapkan jaket hangat untuk penerbangan balon udara pagi hari.',
+              'Gabungkan Istanbul (3 hari) dan Cappadocia (2 hari) untuk rute ideal.',
+            ],
+            faq: [
+              {
+                question: 'Apakah WNI perlu visa untuk berwisata ke Turki?',
+                answer: 'Untuk paspor Indonesia biasa, syarat bebas visa atau e-Visa mengikuti kebijakan terbaru imigrasi Turki sebelum keberangkatan.',
+              },
+              {
+                question: 'Berapa hari ideal liburan di Istanbul dan Cappadocia?',
+                answer: 'Minimal 5 sampai 7 hari sudah cukup untuk menikmati kedua destinasi utama tersebut.',
+              },
+            ],
+            cta_label: 'Lihat Paket Tour Turki',
+            cta_url: '/tour-holiday-religion',
+          },
+          {
+            language_code: 'en',
+            title: 'Complete Istanbul & Cappadocia Travel Guide',
+            slug: 'complete-istanbul-cappadocia-travel-guide',
+            excerpt:
+              'Everything you need to plan your Istanbul and Cappadocia trip: best seasons, hot air balloon tips, and recommended itinerary.',
+            content:
+              '<h2>Why Visit Istanbul & Cappadocia?</h2><p>Istanbul bridges Europe and Asia with centuries of heritage, while Cappadocia is world-famous for fairy chimneys and sunrise hot air balloons.</p><h2>Best Time to Visit</h2><p>Spring (April–May) and autumn (September–October) bring mild weather and clear skies for balloon flights.</p>',
+            meta_title: 'Istanbul & Cappadocia Travel Guide | Pacific Travelindo',
+            meta_description:
+              'Plan your Istanbul & Cappadocia trip with best travel seasons, hot air balloon tips, and curated tour packages.',
+            focus_keyword: 'istanbul cappadocia travel guide',
+            keywords: ['turkey travel', 'istanbul', 'cappadocia', 'hot air balloon'],
+            og_image_alt: 'Istanbul skyline and Cappadocia hot air balloons',
+            reading_time_minutes: 2,
+            key_takeaways: [
+              'April–May and September–October offer the best weather.',
+              'Book hot air balloon rides early in your stay in case of wind delays.',
+            ],
+            faq: [
+              {
+                question: 'How many days do you need for Istanbul and Cappadocia?',
+                answer: 'Five to seven days allows a comfortable pace across both regions.',
+              },
+            ],
+            cta_label: 'Explore Turkey Tours',
+            cta_url: '/tour-holiday-religion',
+          },
+          {
+            language_code: 'tr',
+            title: 'İstanbul ve Kapadokya Gezi Rehberi',
+            slug: 'istanbul-ve-kapadokya-gezi-rehberi',
+            excerpt:
+              'İstanbul ve Kapadokya seyahatiniz için en iyi sezonlar, sıcak hava balonu ipuçları ve önerilen tur rotaları.',
+            content:
+              '<h2>İstanbul ve Kapadokya Neden Ziyaret Edilmeli?</h2><p>İstanbul tarihi dokusuyla büyülerken Kapadokya peri bacaları ve gün doğumu balon turlarıyla eşsiz bir deneyim sunar.</p>',
+            meta_title: 'İstanbul ve Kapadokya Gezi Rehberi',
+            meta_description:
+              'İstanbul ve Kapadokya seyahatiniz için en iyi dönemler, balon turu ipuçları ve gezi önerileri.',
+            focus_keyword: 'istanbul kapadokya gezi',
+            keywords: ['istanbul', 'kapadokya', 'gezi rehberi'],
+            reading_time_minutes: 1,
+            cta_label: 'Tur Paketlerini İncele',
+            cta_url: '/tour-holiday-religion',
+          },
+        ],
+      },
+      {
+        category: motorCat ?? undefined,
+        country: stateBali?.country,
+        state: stateBali ?? undefined,
+        author: author ?? undefined,
+        thumbnail: 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?w=1200&q=80',
+        status: ArticleStatus.PUBLISHED,
+        published_at: new Date('2026-10-25T09:00:00Z'),
+        is_featured: false,
+        no_index: false,
+        translations: [
+          {
+            language_code: 'id',
+            title: 'Tips Sewa Motor di Bali agar Aman dan Nyaman',
+            slug: 'tips-sewa-motor-di-bali-agar-aman-dan-nyaman',
+            excerpt:
+              'Persiapan sebelum menyewa motor di Bali mulai dari kelengkapan SIM, pilihan cc motor, hingga pengecekan unit.',
+            content:
+              '<h2>Pilih Motor Sesuai Rute</h2><p>Untuk area Canggu dan Seminyak, skutik 125cc–155cc seperti NMAX atau PCX sangat nyaman. Jika menuju Uluwatu atau Ubud yang menanjak, pastikan kondisi rem dan ban prima.</p><h2>Dokumen yang Wajib Dibawa</h2><p>Selalu bawa SIM C aktif atau SIM Internasional serta gunakan helm standar SNI selama berkendara.</p>',
+            meta_title: 'Tips Sewa Motor di Bali Aman & Nyaman',
+            meta_description:
+              'Simak tips sewa motor di Bali: syarat SIM, pilihan motor matic terbaik, dan cek kondisi unit sebelum jalan.',
+            focus_keyword: 'sewa motor bali',
+            keywords: ['sewa motor bali', 'rental motor bali', 'tips bali'],
+            reading_time_minutes: 1,
+            key_takeaways: [
+              'Pilih motor 150cc+ jika berboncengan menuju area perbukitan.',
+              'Dokumentasikan kondisi bodi motor saat serah terima.',
+            ],
+            faq: [
+              {
+                question: 'Apakah sewa motor di Bali sudah termasuk helm?',
+                answer: 'Ya, setiap penyewaan motor di Pacific Travelindo sudah termasuk 2 helm standar.',
+              },
+            ],
+            cta_label: 'Sewa Motor Sekarang',
+            cta_url: '/motor-bike',
+          },
+          {
+            language_code: 'en',
+            title: 'Tips for Renting a Motorbike Safely in Bali',
+            slug: 'tips-for-renting-a-motorbike-safely-in-bali',
+            excerpt:
+              'Essential checklist before renting a scooter in Bali: license requirements, engine size, and safety inspection.',
+            content:
+              '<h2>Pick the Right Scooter</h2><p>A 125cc–155cc automatic scooter handles Canggu, Seminyak, and Ubud hills effortlessly. Always test brakes and lights before departing.</p>',
+            meta_title: 'Tips for Renting a Motorbike in Bali',
+            meta_description:
+              'Checklist for renting a motorbike in Bali: International Driving Permit, scooter choice, and safety checks.',
+            focus_keyword: 'rent motorbike bali',
+            keywords: ['bali motorbike rental', 'bali scooter', 'bali travel tips'],
+            reading_time_minutes: 1,
+            cta_label: 'Browse Motorbikes',
+            cta_url: '/motor-bike',
+          },
+        ],
+      },
+      {
+        category: healthCat ?? undefined,
+        country: stateIstanbul?.country,
+        state: stateIstanbul ?? undefined,
+        author: author ?? undefined,
+        thumbnail: 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=1200&q=80',
+        status: ArticleStatus.DRAFT,
+        published_at: null,
+        is_featured: false,
+        no_index: false,
+        translations: [
+          {
+            language_code: 'id',
+            title: 'Draft: Layanan Pendampingan Rumah Sakit di Turki',
+            slug: 'draft-layanan-pendampingan-rumah-sakit-di-turki',
+            excerpt:
+              'Artikel draft untuk menguji bahwa API publik menyembunyikan draft sedangkan API admin menampilkannya.',
+            content:
+              '<p>Ini adalah artikel berstatus draft untuk simulasi testing di Postman antara endpoint public (/articles) dan endpoint admin (/admin/articles).</p>',
+            meta_description:
+              'Draft artikel pendampingan rumah sakit dan penerjemah medis di Turki untuk pengujian API.',
+            reading_time_minutes: 1,
+            cta_label: 'Konsultasi Health Tourism',
+            cta_url: '/health-tourism',
+          },
+        ],
+      },
+    ];
+
+    for (const item of dummyArticles) {
+      const { translations, ...articleData } = item;
+      const savedArticle = await this.articleRepository.save(
+        this.articleRepository.create(articleData as Partial<Article>),
+      );
+      await this.articleTranslationRepository.save(
+        translations.map((t) =>
+          this.articleTranslationRepository.create({
+            ...t,
+            article: savedArticle,
+          } as Partial<ArticleTranslation>),
+        ),
+      );
+    }
+
+    console.log(`Seeded ${dummyArticles.length} dummy articles (2 published, 1 draft).`);
   }
 }
